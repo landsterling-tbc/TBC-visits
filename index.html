@@ -283,6 +283,7 @@ const errorWrap = $('#errorWrap');
 const content = $('#content');
 const CACHE_KEY = 'tbc_cache_rows';
 let globalCityListenerBound = false;
+let audChartRef, cityChartRef;
 
 // دوال آمنة للتخزين — في حال منع المتصفح الوصول إلى localStorage (كما يحدث
 // أحيانًا عند فتح الملف مباشرة من الجهاز عبر file://)، يستمر عمل الداشبورد
@@ -436,7 +437,6 @@ function renderAuditors(){
     </div>`).join('') || '<div style="text-align:center;padding:20px;color:var(--tx-muted);font-size:12px">لا توجد بيانات لهذه المدينة</div>';
 }
 
-let audChartRef, cityChartRef;
 function renderAudChart(){
   const stats = auditorStats();
   const ctx = $('#audChart');
