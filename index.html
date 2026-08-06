@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TBC | لوحة متابعة زيارات المدارس</title>
@@ -281,6 +282,7 @@ const loadingWrap = $('#loadingWrap');
 const errorWrap = $('#errorWrap');
 const content = $('#content');
 const CACHE_KEY = 'tbc_cache_rows';
+let globalCityListenerBound = false;
 
 // دوال آمنة للتخزين — في حال منع المتصفح الوصول إلى localStorage (كما يحدث
 // أحيانًا عند فتح الملف مباشرة من الجهاز عبر file://)، يستمر عمل الداشبورد
@@ -380,7 +382,6 @@ function data(){
   return city ? RAW.filter(r => r[COL.city] === city) : RAW;
 }
 
-let globalCityListenerBound = false;
 function populateGlobalCity(){
   const current = $('#globalCity').value;
   const cities = [...new Set(RAW.map(r=>r[COL.city]).filter(Boolean))].sort();
