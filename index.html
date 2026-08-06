@@ -284,6 +284,15 @@ const content = $('#content');
 const CACHE_KEY = 'tbc_cache_rows';
 let globalCityListenerBound = false;
 let audChartRef, cityChartRef;
+// أي دالة رسم شارت اتأجّلت لحد ما تجهز مكتبة Chart.js بتتسجل هنا،
+// وبمجرد ما المكتبة تخلص تحميل بنعيد تنفيذها تلقائيًا
+const pendingCharts = new Set();
+window.addEventListener('load', ()=>{
+  if(typeof Chart !== 'undefined' && pendingCharts.size){
+    pendingCharts.forEach(fn => fn());
+    pendingCharts.clear();
+  }
+});
 
 // دوال آمنة للتخزين — في حال منع المتصفح الوصول إلى localStorage (كما يحدث
 // أحيانًا عند فتح الملف مباشرة من الجهاز عبر file://)، يستمر عمل الداشبورد
@@ -364,15 +373,18 @@ function showError(msg){
   errorWrap.style.display = 'flex';
 }
 
+// كل جزء بيتنفذ في try/catch منفصل — عشان لو جزء واحد فشل (مثلاً الشارتات
+// لسه بتحمّل من الإنترنت) الباقي (الجدول، الأرقام، الفلاتر) يفضل شغّال
+// ومايتوقفش الداشبورد بالكامل
 function render(keepPage){
-  populateGlobalCity();
-  renderKPIs();
-  renderAuditors();
-  renderCityChart();
-  renderAudChart();
-  populateFilters();
+  try{ populateGlobalCity(); }catch(e){ console.error(e); }
+  try{ renderKPIs(); }catch(e){ console.error(e); }
+  try{ renderAuditors(); }catch(e){ console.error(e); }
+  try{ renderCityChart(); }catch(e){ console.error(e); }
+  try{ renderAudChart(); }catch(e){ console.error(e); }
+  try{ populateFilters(); }catch(e){ console.error(e); }
   if(!keepPage) PAGE = 1;
-  renderTable();
+  try{ renderTable(); }catch(e){ console.error(e); }
 }
 
 function isDone(r){ return (r[COL.status]||'').trim() === DONE_VALUE; }
@@ -438,6 +450,10 @@ function renderAuditors(){
 }
 
 function renderAudChart(){
+  // مكتبة Chart.js بتتحمّل بشكل مؤجّل (defer) من الإنترنت، فممكن السكريبت
+  // الرئيسي يوصل هنا قبل ما تخلص تحميل — في الحالة دي نأجّل الرسم لحد
+  // ما تجهز بدل ما نسيب الكارت فاضي أو نوقّف باقي الداشبورد بخطأ
+  if(typeof Chart === 'undefined'){ pendingCharts.add(renderAudChart); return; }
   const stats = auditorStats();
   const ctx = $('#audChart');
   if(audChartRef) audChartRef.destroy();
@@ -457,6 +473,7 @@ function renderAudChart(){
 }
 
 function renderCityChart(){
+  if(typeof Chart === 'undefined'){ pendingCharts.add(renderCityChart); return; }
   const map = {};
   data().forEach(r=>{ const c = r[COL.city]||'غير محدد'; map[c]=(map[c]||0)+1; });
   const entries = Object.entries(map).sort((a,b)=>b[1]-a[1]);
