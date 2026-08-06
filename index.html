@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TBC | لوحة متابعة زيارات المدارس</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js" defer></script>
+<style>
+:root{
+  --g-dark:#065860;
+  --g-primary:#069CA8;
+  --g-light:#E6F6F8;
+  --gold:#F8CD2C;
+  --gold-soft:#FDF3C7;
+  --bg:#F5F7F7;
+  --card:#FFFFFF;
+  --tx:#122B2E;
+  --tx-muted:#6C8285;
+  --line:#E1E9EA;
+  --danger:#C0392B;
+  --ok:#0F8A7A;
+  --warn:#B9861F;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:'IBM Plex Sans Arabic',sans-serif;}
+h1,h2,h3,.num{font-family:'Tajawal',sans-serif}
+
+/* ===== Topbar ===== */
+.topbar{
+  background:linear-gradient(120deg,var(--g-dark) 0%,var(--g-primary) 100%);
+  color:#fff;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:14px;border-bottom:3px solid var(--gold);
+}
+.tb-brand{display:flex;align-items:center;gap:14px}
+.tb-mark{width:56px;height:auto;background:#fff;border-radius:10px;padding:6px 8px;
+  display:flex;align-items:center;justify-content:center}
+.tb-mark svg{width:100%;height:auto;display:block}
+.tb-title{font-size:18px;font-weight:800}
+.tb-sub{font-size:11px;color:rgba(255,255,255,.65);letter-spacing:.06em;margin-top:2px}
+.tb-updated{font-size:11px;color:rgba(255,255,255,.55)}
+
+/* ===== Loading / Error ===== */
+.loading-wrap{min-height:70vh;display:flex;align-items:center;justify-content:center}
+.loading-box{text-align:center}
+.loading-spin{width:40px;height:40px;border:3px solid var(--g-light);border-top-color:var(--g-primary);
+  border-radius:50%;margin:0 auto 16px;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-txt{font-size:13px;color:var(--tx-muted);font-weight:600}
+
+/* ===== Content ===== */
+.content{max-width:1280px;margin:0 auto;padding:28px 24px 60px;display:none}
+.content.show{display:block}
+
+.section{margin-bottom:34px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px}
+.section-head h2{font-size:15px;font-weight:800;color:var(--g-dark);margin:0;display:flex;align-items:center;gap:8px}
+.section-head h2 .bead{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.section-head .section-note{font-size:11.5px;color:var(--tx-muted)}
+
+.toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:26px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;box-shadow:0 2px 10px rgba(6,88,96,.04)}
+.toolbar-title{font-size:13px;font-weight:700;color:var(--tx)}
+.toolbar-title span{color:var(--tx-muted);font-weight:500;font-size:12px}
+.global-filter{display:flex;align-items:center;gap:10px}
+.global-filter label{font-size:12.5px;font-weight:700;color:var(--g-dark);white-space:nowrap}
+.global-filter select{border:1.5px solid var(--g-primary);color:var(--g-dark);font-weight:700;min-width:170px;padding:8px 12px}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpi{background:var(--card);border-radius:var(--radius);padding:18px 20px;border:1px solid var(--line);
+  position:relative;overflow:hidden;box-shadow:0 2px 10px rgba(6,88,96,.04);display:flex;align-items:flex-start;gap:14px}
+.kpi::before{content:'';position:absolute;top:0;right:0;width:4px;height:100%;background:var(--g-primary)}
+.kpi.gold::before{background:var(--gold)}
+.kpi-icon{width:38px;height:38px;border-radius:10px;background:var(--g-light);display:flex;align-items:center;
+  justify-content:center;font-size:17px;flex-shrink:0}
+.kpi.gold .kpi-icon{background:var(--gold-soft)}
+.kpi-lbl{font-size:12px;color:var(--tx-muted);margin-bottom:6px;font-weight:600}
+.kpi-val{font-size:26px;font-weight:900;color:var(--g-dark);line-height:1}
+.kpi-sub{font-size:11px;color:var(--tx-muted);margin-top:4px}
+
+.grid-2{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.card{background:var(--card);border-radius:var(--radius);padding:20px;border:1px solid var(--line);box-shadow:0 2px 10px rgba(6,88,96,.04)}
+.card-title{font-size:13.5px;font-weight:800;color:var(--g-dark);margin:0 0 16px;display:flex;align-items:center;gap:8px}
+.card-title .dot{width:8px;height:8px;border-radius:50%;background:var(--gold)}
+
+/* auditor cards */
+.aud-list{display:flex;flex-direction:column;gap:9px;max-height:340px;overflow:auto;padding-left:4px}
+.aud-item{border:1px solid var(--line);border-radius:10px;padding:11px 13px;transition:.15s}
+.aud-item:hover{border-color:var(--g-primary)}
+.aud-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:7px}
+.aud-name{font-weight:700;color:var(--tx)}
+.aud-pct{font-family:'Tajawal';font-weight:800;color:var(--g-primary);font-size:14px}
+.bar-track{height:7px;background:var(--g-light);border-radius:6px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg,var(--g-primary),var(--ok));border-radius:6px;transition:width .4s}
+.aud-meta{font-size:11px;color:var(--tx-muted);margin-top:6px}
+
+/* filters + table */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+select,.search-in{padding:9px 13px;border:1.5px solid var(--line);border-radius:8px;font-family:'IBM Plex Sans Arabic';font-size:12.5px;background:#fff}
+select:focus,.search-in:focus{outline:none;border-color:var(--g-primary)}
+.search-in{min-width:230px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+thead th{text-align:right;background:var(--g-light);color:var(--g-dark);padding:11px 14px;font-weight:800;position:sticky;top:0;letter-spacing:.01em}
+tbody td{padding:10px 14px;border-bottom:1px solid var(--line)}
+tbody tr:nth-child(even){background:#FBFDFD}
+tbody tr:hover{background:var(--g-light)}
+.tbl-wrap{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:20px;font-size:11px;font-weight:700}
+.badge.done{background:#E7F6EE;color:var(--ok)}
+.badge.pending{background:#FDECEC;color:var(--danger)}
+.pag{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;font-size:12px;flex-wrap:wrap}
+.pag-info{color:var(--tx-muted);font-size:12px;font-weight:500}
+.pag-nums{display:flex;align-items:center;gap:5px}
+.pag-nums button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer;
+  font-weight:700;color:var(--tx);font-family:'Tajawal';font-size:12.5px;min-width:34px;transition:.15s}
+.pag-nums button:hover:not(:disabled){border-color:var(--g-primary);color:var(--g-primary)}
+.pag-nums button.active{background:var(--g-primary);color:#fff;border-color:var(--g-primary)}
+.pag-nums button:disabled{opacity:.35;cursor:not-allowed}
+.pag-nums .pag-dots{color:var(--tx-muted);padding:0 4px;font-weight:700}
+
+footer{text-align:center;font-size:11px;color:var(--tx-muted);padding:20px;border-top:1px solid var(--line)}
+
+@media(max-width:900px){
+  .kpi-row{grid-template-columns:repeat(2,1fr)}
+  .grid-2{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tb-brand">
+    <div class="tb-mark">
+      <svg viewBox="0 0 300 156.58" xmlns="http://www.w3.org/2000/svg"><path fill="#069ca8" d="M100.4,97.34c0-14.09.09-28.18-.06-42.26,0-2.79.83-3.54,3.51-3.52,6.86.06,6.86-.06,6.86-6.94,0-8.94.13-17.88-.08-26.82-.07-3,1-3.62,3.73-3.6,16.42.12,32.84-.18,49.25.12,15.7.28,27.06,8.12,33.68,22.09s4.27,27.23-5.19,39.2c-1.83,2.32-2.16,3.45-.12,6,9.68,12,12,25.51,5.23,39.5S179,142.88,163,143c-19.6.09-39.2,0-58.8.09-3,0-3.94-.72-3.9-3.81C100.49,125.27,100.4,111.3,100.4,97.34Zm46.7-55.19c-3.55,0-7.09.06-10.63,0-1.65,0-2.47.45-2.44,2.26.06,5.86,0,11.72,0,17.59,0,1.43.36,2.29,2,2.27,7.08-.07,14.18.24,21.25-.18,6.12-.36,10.34-5.81,10-11.89-.36-5.68-5-10-11-10C153.2,42.12,150.15,42.15,147.1,42.15Zm-.4,72.92v0c2.94,0,5.88,0,8.82,0,6.65,0,11.41-4.1,11.79-10,.41-6.33-4-11.51-10.82-11.89S143,93.05,136.29,93c-1.86,0-2.26.91-2.25,2.5,0,5.76.05,11.52,0,17.27,0,1.74.67,2.39,2.39,2.36C139.84,115,143.27,115.07,146.7,115.07Z"/><path fill="#069ca8" d="M56.71,14.37c15.42,0,30.85.08,46.28-.06,3.07,0,4.29.57,4.19,4-.26,8.8-.19,17.63,0,26.44.06,2.81-.89,3.51-3.56,3.46-8.69-.15-17.39.09-26.07-.13-3.31-.08-4.34.76-4.32,4.23.14,28.89,0,57.78.14,86.67,0,3.25-.83,4.16-4.07,4.07-8.56-.23-17.14-.2-25.71,0-3.06.07-3.9-.84-3.88-3.91.12-28.65.09-57.29.1-85.94,0-5,0-5-5.22-5-8.2,0-16.41-.1-24.61.06-2.63,0-3.33-.87-3.29-3.36C6.79,35.9,6.82,27,6.67,18c0-2.9.87-3.74,3.76-3.72C25.86,14.45,41.28,14.38,56.71,14.37Z"/><path fill="#069ca8" d="M246.07,143c-17-.15-31-5.88-43.21-16.54-2-1.75-1.91-2.77-.06-4.58q9.73-9.48,19.13-19.31c1.67-1.74,2.61-1.68,4.44-.25a31.06,31.06,0,0,0,39-.46c1.44-1.18,2.2-1.28,3.55.08q10.08,10.17,20.37,20.13c1.61,1.56,1.24,2.43-.23,3.77C276.64,137.14,262.15,143,246.07,143Z"/><path fill="#069ca8" d="M290.44,33.57c-.59.65-1,1.21-1.54,1.72C282.27,42,275.58,48.64,269,55.43c-1.49,1.55-2.37,1.28-3.89.08a31.19,31.19,0,0,0-39,.17c-1.77,1.44-2.62,1.3-4.13-.24q-9.76-10-19.81-19.67c-1.69-1.62-1.52-2.34.1-3.91C225.44,9.39,264.8,9,288.14,31.08,288.93,31.82,289.61,32.67,290.44,33.57Z"/><path fill="#f8cd2c" d="M203.68,113.77c2-12.64-.43-23.76-8.13-33.53-.75-1-1.06-1.78-.17-2.91,7.28-9.2,10-19.71,8.75-31.3a4.4,4.4,0,0,1,.31-1.27c2.6,1.52,4.18,3.85,6.11,5.78,8.74,8.73,17.39,17.56,26.17,26.26,1.61,1.59,1.57,2.5,0,4.09-10.56,10.54-21,21.19-31.53,31.8A15.51,15.51,0,0,1,203.68,113.77Z"/></svg>
+    </div>
+    <div>
+      <div class="tb-title">لوحة متابعة زيارات المدارس</div>
+      <div class="tb-sub">SCHOOL VISITS TRACKING DASHBOARD — TBC</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px">
+    <div class="tb-updated" id="updatedTxt">لم يتم تحميل البيانات بعد</div>
+    <button class="btn" style="padding:8px 16px;font-size:12px" id="btnRefresh">↻ تحديث البيانات</button>
+  </div>
+</div>
+
+<!-- ===== Loading ===== -->
+<div class="loading-wrap" id="loadingWrap">
+  <div class="loading-box">
+    <div class="loading-spin"></div>
+    <div class="loading-txt">جاري تحميل بيانات الزيارات...</div>
+  </div>
+</div>
+
+<!-- ===== Error (نادر الظهور) ===== -->
+<div class="loading-wrap" id="errorWrap" style="display:none">
+  <div class="loading-box">
+    <div class="loading-txt" style="color:var(--danger);font-weight:700" id="errorTxt">تعذر تحميل البيانات</div>
+    <button class="btn" id="btnRetry" style="margin-top:14px">إعادة المحاولة</button>
+  </div>
+</div>
+
+<!-- ===== Content ===== -->
+<div class="content" id="content">
+
+  <div class="toolbar">
+    <div class="toolbar-title">نظرة عامة على الزيارات <span id="scopeNote">— كل المدن</span></div>
+    <div class="global-filter">
+      <label for="globalCity">🏙️ عرض مدينة:</label>
+      <select id="globalCity"><option value="">كل المدن</option></select>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="kpi-icon">🏫</div>
+        <div>
+          <div class="kpi-lbl">إجمالي المدارس</div>
+          <div class="kpi-val num" id="kTotal">—</div>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon">✅</div>
+        <div>
+          <div class="kpi-lbl">المدارس المنجزة</div>
+          <div class="kpi-val num" id="kDone">—</div>
+        </div>
+      </div>
+      <div class="kpi gold">
+        <div class="kpi-icon">📊</div>
+        <div>
+          <div class="kpi-lbl">نسبة الإنجاز العامة</div>
+          <div class="kpi-val num" id="kPct">—</div>
+        </div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-icon">👤</div>
+        <div>
+          <div class="kpi-lbl">عدد المدققين</div>
+          <div class="kpi-val num" id="kAud">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">
+      <h2><span class="bead"></span> أداء المدققين</h2>
+      <span class="section-note">نسبة إنجاز كل مدقق ومقارنتهم ببعض</span>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> نسبة الإنجاز لكل مدقق</div>
+        <div class="aud-list" id="audList"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="dot"></span> توزيع المدارس حسب المدينة</div>
+        <canvas id="cityChart" height="300"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="card">
+      <div class="card-title"><span class="dot"></span> مقارنة نسبة الإنجاز بين المدققين</div>
+      <canvas id="audChart" height="110"></canvas>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-head">
+      <h2><span class="bead"></span> سجل المدارس التفصيلي</h2>
+      <span class="section-note" id="tblCount"></span>
+    </div>
+    <div class="card">
+      <div class="filters">
+        <input type="text" class="search-in" id="fSearch" placeholder="🔍 ابحث بالاسم أو الرقم الوزاري...">
+        <input type="text" class="search-in" id="fAudSearch" list="audDatalist" placeholder="👤 ابحث باسم المدقق...">
+        <datalist id="audDatalist"></datalist>
+        <select id="fStatus">
+          <option value="">كل الحالات</option>
+          <option value="done">تمت الزيارة</option>
+          <option value="pending">لم تتم الزيارة</option>
+        </select>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الرقم الوزاري</th>
+              <th>اسم المدرسة</th>
+              <th>المدينة</th>
+              <th>اسم المدقق</th>
+              <th>حالة الزيارة</th>
+            </tr>
+          </thead>
+          <tbody id="tblBody"></tbody>
+        </table>
+      </div>
+      <div class="pag" id="pagBar"></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>TBC — شركة تطوير للمباني | لوحة متابعة زيارات المدارس</footer>
+
+<script>
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbx1uU1gSVZ1Tv5k604O5j60DEPiTGyLa5lrO4pomc-S-sP44PbGK589zuVQNt1NuxBp/exec';
+const DONE_VALUE = 'تمت الزيارة';
+const COL = { num:'الرقم الوزاري', school:'اسم المدرسة', city:'المدينة', aud:'اسم المدقق', status:'حالة الزيارة' };
+let RAW = [];
+let PAGE = 1;
+const PAGE_SIZE = 15;
+
+const $ = s => document.querySelector(s);
+const loadingWrap = $('#loadingWrap');
+const errorWrap = $('#errorWrap');
+const content = $('#content');
+const CACHE_KEY = 'tbc_cache_rows';
+
+// دوال آمنة للتخزين — في حال منع المتصفح الوصول إلى localStorage (كما يحدث
+// أحيانًا عند فتح الملف مباشرة من الجهاز عبر file://)، يستمر عمل الداشبورد
+// بشكل طبيعي بالرابط الافتراضي بدل توقفه
+function safeGet(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
+function safeSet(key, val){ try{ localStorage.setItem(key, val); }catch(e){ /* تجاهل */ } }
+
+const targetUrl = safeGet('tbc_sheet_url') || DEFAULT_URL;
+
+// عرض فوري من آخر نسخة محفوظة (إن وُجدت) بدون أي انتظار، ثم تحديث هادئ
+// في الخلفية بأحدث بيانات من المصدر — يجعل الفتحات التالية شبه فورية
+const cached = readCache();
+if (cached) {
+  RAW = cached;
+  loadingWrap.style.display = 'none';
+  content.classList.add('show');
+  $('#updatedTxt').textContent = 'يتم تحديث البيانات...';
+  render();
+  loadData(targetUrl, 1, /*silent=*/true);
+} else {
+  loadData(targetUrl);
+}
+
+$('#btnRefresh').onclick = () => loadData(targetUrl, 1, RAW.length > 0);
+$('#btnRetry').onclick = () => loadData(targetUrl);
+
+function readCache(){
+  try{
+    const raw = safeGet(CACHE_KEY);
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length ? parsed : null;
+  }catch(e){ return null; }
+}
+function writeCache(rows){
+  try{ safeSet(CACHE_KEY, JSON.stringify(rows)); }catch(e){ /* تجاهل */ }
+}
+
+const MAX_AUTO_RETRIES = 4;
+const RETRY_DELAY_MS = 1200;
+
+async function loadData(url, attempt, silent){
+  attempt = attempt || 1;
+  if(!silent){
+    errorWrap.style.display = 'none';
+    loadingWrap.style.display = 'flex';
+    content.classList.remove('show');
+  }
+  try{
+    const res = await fetch(url, { cache:'no-store' });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if(!data.ok) throw new Error(data.error || 'استجابة غير صالحة');
+
+    safeSet('tbc_sheet_url', url);
+    RAW = data.rows.filter(r => r[COL.school]);
+    writeCache(RAW);
+    $('#updatedTxt').textContent = 'آخر تحديث: ' + new Date().toLocaleString('ar-SA');
+    loadingWrap.style.display = 'none';
+    content.classList.add('show');
+    render(silent);
+  }catch(err){
+    // محاولات تلقائية صامتة قبل عرض أي رسالة خطأ للمستخدم
+    if(attempt < MAX_AUTO_RETRIES){
+      setTimeout(() => loadData(url, attempt + 1, silent), RETRY_DELAY_MS);
+    } else if(!silent){
+      showError('تعذّر الاتصال بمصدر البيانات بعد عدة محاولات، يُرجى التأكد من صلاحية النشر أو المحاولة مرة أخرى');
+    } else {
+      // فشل التحديث الصامت في الخلفية — نُبقي البيانات المخزّنة معروضة كما هي
+      $('#updatedTxt').textContent = 'تعذّر التحديث، يُعرض آخر بيانات محفوظة';
+    }
+  }
+}
+
+function showError(msg){
+  loadingWrap.style.display = 'none';
+  $('#errorTxt').textContent = msg;
+  errorWrap.style.display = 'flex';
+}
+
+function render(keepPage){
+  populateGlobalCity();
+  renderKPIs();
+  renderAuditors();
+  renderCityChart();
+  renderAudChart();
+  populateFilters();
+  if(!keepPage) PAGE = 1;
+  renderTable();
+}
+
+function isDone(r){ return (r[COL.status]||'').trim() === DONE_VALUE; }
+
+// البيانات المصفّاة حسب فلتر المدينة العام — كل الداشبورد يعتمد عليها
+function data(){
+  const city = $('#globalCity').value;
+  return city ? RAW.filter(r => r[COL.city] === city) : RAW;
+}
+
+let globalCityListenerBound = false;
+function populateGlobalCity(){
+  const current = $('#globalCity').value;
+  const cities = [...new Set(RAW.map(r=>r[COL.city]).filter(Boolean))].sort();
+  $('#globalCity').innerHTML = '<option value="">كل المدن</option>' + cities.map(c=>`<option>${c}</option>`).join('');
+  if(cities.includes(current)) $('#globalCity').value = current;
+  if(!globalCityListenerBound){
+    $('#globalCity').addEventListener('change', ()=>{
+      $('#scopeNote').textContent = $('#globalCity').value ? '— مدينة ' + $('#globalCity').value : '— كل المدن';
+      renderKPIs(); renderAuditors(); renderCityChart(); renderAudChart(); populateFilters();
+      PAGE = 1; renderTable();
+    });
+    globalCityListenerBound = true;
+  }
+}
+
+function renderKPIs(){
+  const rows = data();
+  const total = rows.length;
+  const done = rows.filter(isDone).length;
+  const pct = total ? Math.round(done/total*100) : 0;
+  const auditors = new Set(rows.map(r => r[COL.aud]).filter(Boolean));
+  $('#kTotal').textContent = total.toLocaleString('ar');
+  $('#kDone').textContent = done.toLocaleString('ar');
+  $('#kPct').textContent = pct + '%';
+  $('#kAud').textContent = auditors.size;
+}
+
+function auditorStats(){
+  const map = {};
+  data().forEach(r=>{
+    const name = r[COL.aud] || 'غير محدد';
+    if(!map[name]) map[name] = {total:0, done:0};
+    map[name].total++;
+    if(isDone(r)) map[name].done++;
+  });
+  return Object.entries(map).map(([name,v])=>({
+    name, total:v.total, done:v.done, pct: v.total? Math.round(v.done/v.total*100):0
+  })).sort((a,b)=> b.pct - a.pct);
+}
+
+function renderAuditors(){
+  const stats = auditorStats();
+  const wrap = $('#audList');
+  wrap.innerHTML = stats.map(s=>`
+    <div class="aud-item">
+      <div class="aud-top">
+        <span class="aud-name">${s.name}</span>
+        <span class="aud-pct">${s.pct}%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${s.pct}%"></div></div>
+      <div class="aud-meta">${s.done} من ${s.total} مدرسة منجزة</div>
+    </div>`).join('') || '<div style="text-align:center;padding:20px;color:var(--tx-muted);font-size:12px">لا توجد بيانات لهذه المدينة</div>';
+}
+
+let audChartRef, cityChartRef;
+function renderAudChart(){
+  const stats = auditorStats();
+  const ctx = $('#audChart');
+  if(audChartRef) audChartRef.destroy();
+  audChartRef = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels: stats.map(s=>s.name),
+      datasets:[{ label:'نسبة الإنجاز %', data: stats.map(s=>s.pct),
+        backgroundColor:'#069CA8', borderRadius:6, maxBarThickness:34 }]
+    },
+    options:{
+      responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{ y:{ beginAtZero:true, max:100, ticks:{callback:v=>v+'%'} } }
+    }
+  });
+}
+
+function renderCityChart(){
+  const map = {};
+  data().forEach(r=>{ const c = r[COL.city]||'غير محدد'; map[c]=(map[c]||0)+1; });
+  const entries = Object.entries(map).sort((a,b)=>b[1]-a[1]);
+  const ctx = $('#cityChart');
+  if(cityChartRef) cityChartRef.destroy();
+  const palette = ['#069CA8','#F8CD2C','#0F8A7A','#065860','#B9861F','#6FC2CC','#F4E08A','#7CA69A'];
+  cityChartRef = new Chart(ctx, {
+    type:'doughnut',
+    data:{ labels: entries.map(e=>e[0]), datasets:[{ data: entries.map(e=>e[1]),
+      backgroundColor: entries.map((_,i)=>palette[i%palette.length]), borderWidth:2, borderColor:'#fff' }]},
+    plugins:[ChartDataLabels],
+    options:{
+      plugins:{
+        legend:{ position:'bottom', labels:{boxWidth:10,font:{size:10,family:'IBM Plex Sans Arabic'}} },
+        datalabels:{
+          color:'#fff', font:{weight:800,size:12,family:'Tajawal'},
+          formatter:(v)=> v,
+          textStrokeColor:'rgba(0,0,0,.15)', textStrokeWidth:1
+        }
+      }
+    }
+  });
+}
+
+function populateFilters(){
+  const auds = [...new Set(data().map(r=>r[COL.aud]).filter(Boolean))].sort();
+  $('#audDatalist').innerHTML = auds.map(a=>`<option value="${a}">`).join('');
+}
+
+function getFiltered(){
+  const q = $('#fSearch').value.trim().toLowerCase();
+  const audQ = $('#fAudSearch').value.trim().toLowerCase();
+  const status = $('#fStatus').value;
+  return data().filter(r=>{
+    if(q && !((r[COL.school]||'').toLowerCase().includes(q) || (r[COL.num]||'').toLowerCase().includes(q))) return false;
+    if(audQ && !((r[COL.aud]||'').toLowerCase().includes(audQ))) return false;
+    if(status === 'done' && !isDone(r)) return false;
+    if(status === 'pending' && isDone(r)) return false;
+    return true;
+  });
+}
+
+function renderTable(){
+  const rows = getFiltered();
+  $('#tblCount').textContent = '(' + rows.length + ' مدرسة)';
+  const start = (PAGE-1)*PAGE_SIZE;
+  const pageRows = rows.slice(start, start+PAGE_SIZE);
+  $('#tblBody').innerHTML = pageRows.map(r=>`
+    <tr>
+      <td style="color:var(--tx-muted);font-weight:600">${r[COL.num]||'—'}</td>
+      <td style="font-weight:700;color:var(--tx)">${r[COL.school]||'—'}</td>
+      <td>${r[COL.city]||'—'}</td>
+      <td>${r[COL.aud]||'—'}</td>
+      <td>${ isDone(r) ? '<span class="badge done">● تمت الزيارة</span>' : '<span class="badge pending">● لم تتم الزيارة</span>' }</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;padding:36px;color:var(--tx-muted)">🔍 لا توجد نتائج مطابقة لبحثك</td></tr>';
+  renderPag(rows.length);
+}
+
+function renderPag(total){
+  const pages = Math.max(1, Math.ceil(total/PAGE_SIZE));
+  if(PAGE > pages) PAGE = pages;
+  const from = total ? (PAGE-1)*PAGE_SIZE+1 : 0;
+  const to = Math.min(PAGE*PAGE_SIZE, total);
+
+  let numsHtml = '';
+  const addBtn = (i) => numsHtml += `<button class="${i===PAGE?'active':''}" data-p="${i}">${i}</button>`;
+  for(let i=1;i<=pages;i++){
+    if(pages>7 && i!==1 && i!==pages && Math.abs(i-PAGE)>1){
+      if(i===2 || i===pages-1) numsHtml += '<span class="pag-dots">…</span>';
+      continue;
+    }
+    addBtn(i);
+  }
+
+  $('#pagBar').innerHTML = `
+    <div class="pag-info">عرض ${from}–${to} من ${total} مدرسة</div>
+    <div class="pag-nums">
+      <button id="pagPrev" ${PAGE<=1?'disabled':''}>‹ السابق</button>
+      ${numsHtml}
+      <button id="pagNext" ${PAGE>=pages?'disabled':''}>التالي ›</button>
+    </div>`;
+
+  $('#pagBar').querySelectorAll('.pag-nums button[data-p]').forEach(b=>{
+    b.onclick = ()=>{ PAGE = +b.dataset.p; renderTable(); document.querySelector('.tbl-wrap').scrollTop = 0; };
+  });
+  const prevBtn = $('#pagPrev'), nextBtn = $('#pagNext');
+  if(prevBtn) prevBtn.onclick = ()=>{ if(PAGE>1){ PAGE--; renderTable(); } };
+  if(nextBtn) nextBtn.onclick = ()=>{ if(PAGE<pages){ PAGE++; renderTable(); } };
+}
+
+['fSearch','fAudSearch','fStatus'].forEach(id=>{
+  window.addEventListener('load', ()=>{
+    document.getElementById(id).addEventListener('input', ()=>{ PAGE=1; renderTable(); });
+    document.getElementById(id).addEventListener('change', ()=>{ PAGE=1; renderTable(); });
+  });
+});
+</script>
+</body>
+</html>
